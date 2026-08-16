@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -10,9 +11,14 @@ ANALYSIS_PIPELINE_VERSION = 2
 
 VIDEO_HASH_CHUNK_SIZE = 1024 * 1024
 
+# Analysis results have no expiry date, so without a cap the cache directory
+# just grows forever. 5 GB is a reasonable default for a personal project;
+# oldest entries (by when they were written) are deleted first.
+DEFAULT_MAX_CACHE_BYTES = 5 * 1024 * 1024 * 1024
+
 
 class AnalysisCache:
-    def __init__(self, cache_root=None):
+    def __init__(self, cache_root=None, max_cache_bytes=DEFAULT_MAX_CACHE_BYTES):
         if cache_root is None:
             xdg_cache_home = os.environ.get("XDG_CACHE_HOME")
 
@@ -24,6 +30,7 @@ class AnalysisCache:
             cache_root = base_cache_dir / "smartplay" / "analysis"
 
         self.cache_root = Path(cache_root)
+        self.max_cache_bytes = max_cache_bytes
 
     def hash_file(self, file_path):
         file_path = Path(file_path)
@@ -237,7 +244,43 @@ class AnalysisCache:
 
         temporary_metadata_path.replace(metadata_path)
 
+        self.evict_oldest_if_over_budget()
+
         return entry_dir
+
+    def entry_dirs(self):
+        if not self.cache_root.exists():
+            return []
+
+        return [path for path in self.cache_root.iterdir() if path.is_dir()]
+
+    def dir_size(self, path):
+        return sum(file_path.stat().st_size for file_path in path.rglob("*") if file_path.is_file())
+
+    def evict_oldest_if_over_budget(self):
+        """Delete the oldest-written cache entries until total size is back
+        under max_cache_bytes. "Oldest" is by directory modification time,
+        i.e. when an entry was last written, not when it was last read --
+        simple to reason about, though it means a cache entry you keep
+        re-loading but never re-analyzing can still get evicted eventually.
+        """
+        if self.max_cache_bytes is None:
+            return
+
+        entries = [(path, self.dir_size(path), path.stat().st_mtime) for path in self.entry_dirs()]
+        total_bytes = sum(size for _, size, _ in entries)
+
+        if total_bytes <= self.max_cache_bytes:
+            return
+
+        entries.sort(key=lambda entry: entry[2])  # oldest first
+
+        for path, size, _ in entries:
+            if total_bytes <= self.max_cache_bytes:
+                break
+
+            shutil.rmtree(path, ignore_errors=True)
+            total_bytes -= size
 
     def load(self, cache_key):
         if not self.has(cache_key):
