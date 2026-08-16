@@ -1,0 +1,44 @@
+[project]
+name = "smartplay"
+version = "0.1.0"
+description = "Actor-aware VLC-based media player: auto-adjusts playback speed based on which selected actors are on screen. Work in progress."
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.9",
+    "python-vlc>=3.0.21203",
+    "opencv-python>=4.9",
+    "insightface>=1.0",
+    "onnxruntime-gpu==1.26.0",
+    "numpy>=1.26",
+    "requests>=2.32",
+    "guessit>=3.8",
+    "python-dotenv>=1.1",
+    "av==18.1.0",
+    "scenedetect==0.7.1",
+    "supervision==0.30.0",
+    "trackers==2.6.0",
+]
+
+[project.optional-dependencies]
+# onnxruntime-gpu needs these CUDA/cuDNN libraries at runtime, but does not
+# pull them in as pip dependencies on its own. Without them it silently
+# falls back to CPU. Only needed if you have an NVIDIA GPU and want
+# hardware-accelerated face detection/recognition.
+gpu = [
+    "nvidia-cublas-cu12",
+    "nvidia-cuda-nvrtc-cu12",
+    "nvidia-cuda-runtime-cu12",
+    "nvidia-cudnn-cu12",
+    "nvidia-cufft-cu12",
+    "nvidia-curand-cu12",
+]
+dev = [
+    "pytest>=7.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["smartplay*"]

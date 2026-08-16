@@ -1,0 +1,32 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+models/*.onnx
+models/buffalo_l/
+*.smartplay.json
+cache/
+*.sqlite
+.pytest_cache/
+prototypes/output/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python packaging
+*.egg-info/
+build/
+dist/
+
+# local video/media files, in case any get dropped in the repo by accident
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
