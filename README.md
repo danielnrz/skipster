@@ -55,9 +55,13 @@ This is what actually works right now, based on the current code:
 - Background analysis with a progress bar and a cancel button
 - A custom seek bar that shows colored bands for where each selected actor
   appears in the video, not just a plain progress bar
-- Several selectable color themes, and two selectable UI layouts (a standard
-  panel layout and a more compact "Theater" layout)
+- Several selectable color themes, and three selectable UI layouts: a
+  standard panel layout, a compact "Theater" layout with pill-style
+  transport controls, and a "Sidebar" layout with the video on one side and
+  all controls in a fixed side panel
 - Fullscreen / cinema mode
+- Analysis cache eviction: the disk cache is capped at 5 GB by default,
+  oldest entries removed first
 
 ## Planned features
 
@@ -67,11 +71,8 @@ Not implemented yet:
 - Custom numeric speed per actor (currently limited to a small preset list)
 - A visual timeline editor (you can load a hand-written JSON timeline, but
   there is no UI to edit detected intervals)
-- Cache eviction (the analysis cache currently grows without limit)
-- Batched GPU inference for faster analysis (frames are currently processed
-  one at a time)
 - Packaging/distribution (currently run from source only)
-- Testing on Windows and macOS (developed and tested on Linux only so far)
+- Real testing on Windows and macOS (see Known limitations)
 
 ## How it works
 
@@ -103,8 +104,8 @@ See `docs/architecture.md` for a more detailed breakdown of each part.
 
 ## Installation
 
-Tested on Linux (Pop!_OS / Ubuntu-based). Requires Python 3.10 or newer and
-libVLC installed as a system package.
+Actually tested on Linux (Pop!_OS / Ubuntu-based). Requires Python 3.10 or
+newer and libVLC installed as a system package.
 
 ```bash
 sudo apt install vlc
@@ -126,7 +127,33 @@ pip install -e ".[gpu]"
 ```
 
 Without it, InsightFace/ONNX Runtime will still work, just on CPU, which is
-noticeably slower during video analysis.
+noticeably slower during video analysis. There is no NVIDIA/CUDA on Mac, so
+the GPU extra is a Linux/Windows-with-NVIDIA-GPU thing only, not for macOS.
+
+### macOS
+
+The code is written to run on macOS (the libVLC video embedding call and
+the Wayland/xcb workaround are both already platform-specific, see
+`smartplay/player/libvlc_player.py`), but this has only been written and
+reasoned through on a Linux machine, not actually run on a Mac. Steps below
+are the expected install, not a verified one:
+
+```bash
+brew install vlc
+
+git clone https://github.com/danielnrz/skipster.git
+cd skipster
+
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install -e .
+```
+
+No GPU extra on macOS (no CUDA). InsightFace/ONNX Runtime will run on CPU.
+If you try this on a real Mac and something breaks, that is expected to be
+possible, not a sign you did something wrong, please open an issue with
+what happened.
 
 **Known installation issue:** `insightface` depends on plain `onnxruntime`,
 which gets installed alongside `onnxruntime-gpu` and shadows it, silently
@@ -210,15 +237,19 @@ speed stays up rather than bouncing back and forth).
 - TMDB does not track which specific episode a main cast regular actually
   appears in. Guest stars are accurate per episode; main cast members shown
   for a TV episode may not actually be in that particular episode.
-- The analysis cache has no eviction, so `~/.cache/smartplay/` will grow over
-  time with repeated use.
 - No automated tests cover the GPU/video pipeline, the UI, or the TMDB
   integration, since these need a GPU, real video files, and API access.
   Only the pure logic (timeline building, playback rate rules) has unit
   tests.
 - Wayland desktops need XWayland for libVLC's video embedding (handled
   automatically, see above, but still worth knowing about).
-- Developed and tested on Linux only.
+- Developed and tested on Linux only. The macOS code path (see Installation)
+  has not actually been run on a Mac.
+- Batched GPU inference for recognition was tried and reverted: it did
+  reduce the number of ONNX Runtime calls, but each call got slower,
+  apparently from CUDA having to re-plan for a different batch size (1-3
+  faces) almost every call, so it measured slower overall than one
+  embedding at a time. See `docs/development.md` for details.
 
 ## Roadmap
 
@@ -230,15 +261,16 @@ Current:
 - Automatic playback speed control
 
 Next:
-- Reduce analysis time further (batched GPU inference)
 - Skip and mute playback modes
 - Custom numeric speed per actor
-- Cache eviction
+- Actually test the macOS install on a real Mac
 
 Later:
 - Visual timeline editor
 - Packaging for easier installation
-- Testing on Windows and macOS
+- Further analysis speed improvements (batching ONNX calls did not pan
+  out, see Known limitations; hardware-accelerated video decode for the
+  analysis pass is still untried)
 
 ## Project layout
 

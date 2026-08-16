@@ -121,14 +121,43 @@ the way they are before changing them.
   off screen before playback speed drops back to normal. This is a plain
   constant, not exposed in the UI yet.
 
+- **Video embedding is platform-specific in `player/libvlc_player.py`**:
+  `set_xwindow()` on Linux, `set_nsobject()` on macOS, `set_hwnd()` on
+  Windows. All three exist on the `vlc.MediaPlayer` object from
+  `python-vlc`; only the Linux path has actually been run.
+
+## Tried and did not help
+
+Kept here so nobody re-discovers these the hard way. Both were reverted.
+
+- **A position-based cache for unconfirmed ("PENDING") face tracks.** The
+  idea: avoid re-running a full identity check on the same physical face
+  seen a moment ago, by matching its bounding box to a recent verdict
+  instead of ByteTrack's own (stricter) confirmation. Measured hit rate:
+  about 1% (3 hits out of 238 lookups). Bounding boxes just move too much
+  between 0.5s-apart samples for box-overlap matching to work here, the
+  same reason ByteTrack's own confirmation struggles at this sample rate.
+  Removed rather than kept for a near-zero win.
+
+- **Batching ArcFace embedding extraction across faces in the same
+  frame**, using `get_feat()`'s existing support for a list of crops
+  instead of one crop per call. This did reduce the number of ONNX Runtime
+  calls (456 embeddings extracted in 277 calls instead of 456). It still
+  measured slower overall (about 10s vs about 7s on the same test clip),
+  most likely because the batch size changes almost every call (1 face,
+  then 3, then 1, ...) and the CUDA execution provider appears to redo
+  setup work for each new batch size rather than reusing a cached plan the
+  way it can for a fixed size. Might be worth revisiting with a fixed
+  batch size (pad with repeated/dummy crops) if analysis speed becomes a
+  priority again, but that adds real complexity for an unproven gain, so
+  it was not pursued further.
+
 ## Known issues to be aware of
 
 - `insightface` pulls in plain `onnxruntime` as a dependency, which shadows
   `onnxruntime-gpu` and silently forces CPU inference. This happens on every
   fresh install, not just this dev machine. See the README installation
   section for the fix.
-- No cache eviction. `~/.cache/smartplay/` grows without bound during
-  development if you analyze a lot of different videos/settings.
 - `prototypes/` scripts were written during early feasibility testing and
   hardcode a local video file path. They are not part of the app and are
   not run automatically. Useful as reference for how individual pieces

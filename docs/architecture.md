@@ -31,10 +31,11 @@ the GPU/video-decoding parts separate from the UI and from each other.
 
 `smartplay/player/libvlc_player.py` wraps a `vlc.Instance()` and a single
 `MediaPlayer`. The video renders into a plain `QFrame` using its native
-window ID (`set_xwindow`). `MainWindow` runs a `QTimer` every 200ms that
-reads the current playback position from libVLC and, if auto mode is on,
-asks the rule engine what rate should apply right now, and calls
-`vlc_player.set_rate()` if it needs to change.
+window ID, through a different libVLC call per platform (`set_xwindow` on
+Linux, `set_nsobject` on macOS, `set_hwnd` on Windows). `MainWindow` runs a
+`QTimer` every 200ms that reads the current playback position from libVLC
+and, if auto mode is on, asks the rule engine what rate should apply right
+now, and calls `vlc_player.set_rate()` if it needs to change.
 
 libVLC handles decoding, audio, subtitles, seeking, and rate changes. None of
 that is reimplemented here.
@@ -119,8 +120,11 @@ fingerprint of the video file, the reference images used, and all the
 analysis settings (sample interval, thresholds, etc). If a matching cache
 entry exists, analysis is skipped entirely and the cached result is loaded
 instead. Changing any of those inputs produces a different hash, so stale
-results are never silently reused. There is currently no cache eviction, see
-`README.md` known limitations.
+results are never silently reused. The cache is capped at 5 GB by default
+(`AnalysisCache(max_cache_bytes=...)`); once over budget, the oldest
+entries (by when they were written, not last read) are deleted first.
 
 TMDB responses and downloaded portrait images are cached separately under
-`~/.cache/smartplay/metadata/` and `~/.cache/smartplay/portraits/`.
+`~/.cache/smartplay/metadata/` and `~/.cache/smartplay/portraits/`, with no
+eviction on those yet since they are much smaller (JSON responses and
+small portrait images, not full analysis results).
