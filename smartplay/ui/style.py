@@ -433,6 +433,25 @@ QWidget#theaterCastRow {{
     border: 1px solid {c['border_soft']};
     border-radius: 14px;
 }}
+
+/* Sidebar layout: video on the left, a fixed-width side panel with
+   full-width, left-aligned, block-style buttons on the right. */
+QWidget#sidebarPanel {{
+    background-color: {c['panel']};
+    border-left: 1px solid {c['border_soft']};
+}}
+
+QWidget#sidebarPanel QPushButton {{
+    text-align: left;
+    border-radius: 4px;
+    padding: 8px 10px;
+}}
+
+QWidget#sidebarPanel QFrame[frameShape="4"] {{
+    background-color: {c['border']};
+    max-height: 1px;
+    border: none;
+}}
 """
 
 

@@ -50,7 +50,7 @@ MANUAL_ACTOR_KEY = "manual"
 # a moment later.
 ACTOR_GAP_HOLD_SECONDS = 5.0
 
-LAYOUT_NAMES = ["Standard", "Theater"]
+LAYOUT_NAMES = ["Standard", "Theater", "Sidebar"]
 DEFAULT_LAYOUT = "Standard"
 
 
@@ -400,6 +400,77 @@ class MainWindow(QMainWindow):
 
         return body_layout
 
+    def build_sidebar_layout(self):
+        """Video on the left, everything else stacked in a fixed-width
+        sidebar on the right, instead of stacked below the video. Sidebar
+        buttons are full-width and left-aligned (styled via the
+        #sidebarPanel ancestor selector), like a typical app side panel
+        rather than a row of buttons.
+        """
+        self.play_button.setText("Play")
+        self.pause_button.setText("Pause")
+        self.stop_button.setText("Stop")
+
+        sidebar = QWidget()
+        sidebar.setObjectName("sidebarPanel")
+        sidebar.setFixedWidth(300)
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setSpacing(8)
+
+        timeline_layout = QHBoxLayout()
+        timeline_layout.addWidget(self.current_time_label)
+        timeline_layout.addWidget(self.seek_bar, 1)
+        timeline_layout.addWidget(self.duration_label)
+        sidebar_layout.addLayout(timeline_layout)
+        sidebar_layout.addWidget(self.actor_legend_widget)
+
+        transport_header = QLabel("PLAYBACK")
+        transport_header.setObjectName("sectionHeader")
+        sidebar_layout.addWidget(transport_header)
+
+        for button in (self.play_button, self.pause_button, self.stop_button):
+            sidebar_layout.addWidget(button)
+
+        speed_row = QHBoxLayout()
+        speed_row.setSpacing(4)
+
+        for button in self.speed_buttons.values():
+            speed_row.addWidget(button)
+
+        sidebar_layout.addLayout(speed_row)
+        sidebar_layout.addWidget(self.load_timeline_button)
+        sidebar_layout.addWidget(self.auto_mode_button)
+        sidebar_layout.addWidget(self.fullscreen_button)
+        sidebar_layout.addWidget(self.actor_status_label)
+
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.HLine)
+        sidebar_layout.addWidget(divider)
+
+        cast_header = QLabel("CAST & ANALYSIS")
+        cast_header.setObjectName("sectionHeader")
+        sidebar_layout.addWidget(cast_header)
+        sidebar_layout.addWidget(self.media_status_label)
+        sidebar_layout.addWidget(self.find_cast_button)
+        sidebar_layout.addWidget(self.select_references_button)
+        sidebar_layout.addWidget(self.reference_status_label)
+        sidebar_layout.addWidget(self.analyze_button)
+        sidebar_layout.addWidget(self.cancel_analysis_button)
+        sidebar_layout.addWidget(self.analysis_progress)
+        sidebar_layout.addWidget(self.analysis_status_label)
+        sidebar_layout.addWidget(self.actor_summary_label)
+        sidebar_layout.addStretch(1)
+
+        self.cast_panel = sidebar
+
+        body_layout = QHBoxLayout()
+        body_layout.setSpacing(12)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.addWidget(self.video_frame, 1)
+        body_layout.addWidget(sidebar)
+
+        return body_layout
+
     def persistent_widgets(self):
         """Every widget that survives a layout switch (as opposed to the
         throwaway panel/row containers that build_*_layout() constructs
@@ -456,7 +527,13 @@ class MainWindow(QMainWindow):
 
         self.discard_body_layout()
 
-        new_layout = self.build_theater_layout() if name == "Theater" else self.build_standard_layout()
+        if name == "Theater":
+            new_layout = self.build_theater_layout()
+        elif name == "Sidebar":
+            new_layout = self.build_sidebar_layout()
+        else:
+            new_layout = self.build_standard_layout()
+
         self.body_container.setLayout(new_layout)
 
         self.settings.setValue("layout", name)
