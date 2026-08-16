@@ -1,3 +1,5 @@
+import sys
+
 import vlc
 
 
@@ -7,7 +9,19 @@ class LibVLCPlayer:
         self.player = self.instance.media_player_new()
 
     def set_video_output(self, window_id):
-        self.player.set_xwindow(window_id)
+        # libVLC needs a different call per platform to embed video into an
+        # existing window: X11 window id on Linux, NSView pointer on macOS,
+        # window handle on Windows. `window_id` itself (from Qt's
+        # QWidget.winId()) is already the right kind of value for each of
+        # these, just routed to a different libVLC call.
+        if sys.platform.startswith("linux"):
+            self.player.set_xwindow(window_id)
+        elif sys.platform == "darwin":
+            self.player.set_nsobject(window_id)
+        elif sys.platform.startswith("win"):
+            self.player.set_hwnd(window_id)
+        else:
+            raise RuntimeError(f"Unsupported platform for video embedding: {sys.platform}")
 
     def open_video(self, file_path):
         media = self.instance.media_new(file_path)
